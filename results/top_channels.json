@@ -1,0 +1,102 @@
+[
+  {
+    "channel": "E182",
+    "importance": 0.24059538543224335,
+    "region": "parietal"
+  },
+  {
+    "channel": "E90",
+    "importance": 0.21770204603672028,
+    "region": "temporal"
+  },
+  {
+    "channel": "E82",
+    "importance": 0.18981309235095978,
+    "region": "temporal"
+  },
+  {
+    "channel": "E160",
+    "importance": 0.1878080517053604,
+    "region": "parietal"
+  },
+  {
+    "channel": "E154",
+    "importance": 0.18204505741596222,
+    "region": "parietal"
+  },
+  {
+    "channel": "E179",
+    "importance": 0.1760944277048111,
+    "region": "parietal"
+  },
+  {
+    "channel": "E155",
+    "importance": 0.17292886972427368,
+    "region": "parietal"
+  },
+  {
+    "channel": "E14",
+    "importance": 0.1675281524658203,
+    "region": "frontal"
+  },
+  {
+    "channel": "E166",
+    "importance": 0.1663290113210678,
+    "region": "parietal"
+  },
+  {
+    "channel": "E203",
+    "importance": 0.16624557971954346,
+    "region": "parietal"
+  },
+  {
+    "channel": "E112",
+    "importance": 0.16545811295509338,
+    "region": "central"
+  },
+  {
+    "channel": "E38",
+    "importance": 0.14930082857608795,
+    "region": "frontal"
+  },
+  {
+    "channel": "E173",
+    "importance": 0.13778913021087646,
+    "region": "parietal"
+  },
+  {
+    "channel": "E104",
+    "importance": 0.13624441623687744,
+    "region": "central"
+  },
+  {
+    "channel": "E144",
+    "importance": 0.13345058262348175,
+    "region": "central"
+  },
+  {
+    "channel": "E34",
+    "importance": 0.13203376531600952,
+    "region": "frontal"
+  },
+  {
+    "channel": "E102",
+    "importance": 0.13074257969856262,
+    "region": "temporal"
+  },
+  {
+    "channel": "E130",
+    "importance": 0.1289932131767273,
+    "region": "central"
+  },
+  {
+    "channel": "E133",
+    "importance": 0.12166397273540497,
+    "region": "central"
+  },
+  {
+    "channel": "E163",
+    "importance": 0.12092307209968567,
+    "region": "parietal"
+  }
+]
