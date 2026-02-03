@@ -349,6 +349,143 @@ def plot_training_curves(dataset, cv_splits, device, epochs=50):
     print("   📈 Saved: ./results_fast/training_curves_5electrodes.png")
 
 
+def train_with_region(dataset, cv_splits, region_name, region_indices, device, epochs=50):
+    """Train model using only electrodes from a specific brain region."""
+    from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+    
+    fold_accuracies = []
+    fold_precisions = []
+    fold_recalls = []
+    fold_f1s = []
+    all_labels = []
+    all_preds = []
+    
+    for fold_idx, (train_idx, test_idx) in enumerate(cv_splits):
+        train_data = ElectrodeSubsetDataset(Subset(dataset, train_idx), region_indices)
+        test_data = ElectrodeSubsetDataset(Subset(dataset, test_idx), region_indices)
+        
+        train_loader = DataLoader(train_data, batch_size=4, shuffle=True)
+        test_loader = DataLoader(test_data, batch_size=4, shuffle=False)
+        
+        model = SimpleEEGClassifier(
+            n_channels=len(region_indices),
+            hidden_size=64,
+            num_layers=1,
+            dropout=0.3
+        )
+        
+        trainer = SimpleTrainer(model=model, device=device, lr=1e-3)
+        trainer.train(train_loader, test_loader, epochs=epochs, patience=10)
+        
+        # Evaluate
+        model.eval()
+        fold_labels = []
+        fold_preds = []
+        with torch.no_grad():
+            for data, mask, labels, _ in test_loader:
+                data = data.to(device)
+                mask = mask.to(device)
+                logits = model(data, mask)
+                preds = torch.argmax(logits, dim=-1)
+                fold_labels.extend(labels.numpy())
+                fold_preds.extend(preds.cpu().numpy())
+                all_labels.extend(labels.numpy())
+                all_preds.extend(preds.cpu().numpy())
+        
+        fold_accuracies.append(accuracy_score(fold_labels, fold_preds))
+        fold_precisions.append(precision_score(fold_labels, fold_preds, zero_division=0))
+        fold_recalls.append(recall_score(fold_labels, fold_preds, zero_division=0))
+        fold_f1s.append(f1_score(fold_labels, fold_preds, zero_division=0))
+    
+    return {
+        'region': region_name,
+        'n_electrodes': len(region_indices),
+        'accuracy': np.mean(fold_accuracies),
+        'accuracy_std': np.std(fold_accuracies),
+        'precision': np.mean(fold_precisions),
+        'precision_std': np.std(fold_precisions),
+        'recall': np.mean(fold_recalls),
+        'recall_std': np.std(fold_recalls),
+        'f1': np.mean(fold_f1s),
+        'f1_std': np.std(fold_f1s)
+    }
+
+
+def plot_region_comparison(region_results):
+    """Plot bar chart comparing regions."""
+    regions = list(region_results.keys())
+    metrics = ['accuracy', 'precision', 'recall', 'f1']
+    colors = ['#3498db', '#2ecc71', '#e74c3c', '#9b59b6']
+    labels = ['Accuracy', 'Precision', 'Recall', 'F1 Score']
+    
+    fig, ax = plt.subplots(figsize=(12, 6))
+    x = np.arange(len(regions))
+    width = 0.2
+    
+    for i, (metric, label) in enumerate(zip(metrics, labels)):
+        values = [region_results[r][metric] * 100 for r in regions]
+        stds = [region_results[r][f'{metric}_std'] * 100 for r in regions]
+        ax.bar(x + i*width, values, width, yerr=stds, label=label, 
+               color=colors[i], capsize=3, alpha=0.8)
+    
+    ax.set_xlabel('Brain Region', fontsize=12)
+    ax.set_ylabel('Score (%)', fontsize=12)
+    ax.set_title('Classification Performance by Brain Region', fontsize=14, fontweight='bold')
+    ax.set_xticks(x + width * 1.5)
+    ax.set_xticklabels(regions)
+    ax.legend(loc='upper right')
+    ax.set_ylim([0, 115])
+    ax.grid(True, alpha=0.3, axis='y')
+    
+    plt.tight_layout()
+    plt.savefig("./results_fast/region_comparison.png", dpi=150)
+    plt.close()
+    print("   📊 Saved: ./results_fast/region_comparison.png")
+
+
+def run_region_analysis(dataset, cv_splits, device):
+    """Run analysis for each brain region."""
+    REGIONS = {
+        'Frontal': list(range(0, 51)),
+        'Temporal': list(range(51, 102)),
+        'Central': list(range(102, 153)),
+        'Parietal': list(range(153, 204)),
+        'Occipital': list(range(204, 256))
+    }
+    
+    print("\n" + "=" * 60)
+    print("🧠 REGION-BASED ANALYSIS")
+    print("=" * 60)
+    
+    region_results = {}
+    for region_name, indices in REGIONS.items():
+        print(f"\n📍 Testing {region_name} region ({len(indices)} electrodes)...")
+        result = train_with_region(dataset, cv_splits, region_name, indices, device, epochs=50)
+        region_results[region_name] = result
+        print(f"   ✓ Acc: {result['accuracy']:.1%}, Prec: {result['precision']:.1%}, "
+              f"Rec: {result['recall']:.1%}, F1: {result['f1']:.1%}")
+    
+    # Print summary table
+    print("\n" + "=" * 90)
+    print("📊 REGION-BASED RESULTS SUMMARY")
+    print("=" * 90)
+    print(f"{'Region':<12} {'Electrodes':<12} {'Accuracy':<14} {'Precision':<14} {'Recall':<14} {'F1 Score':<14}")
+    print("-" * 90)
+    for name, r in region_results.items():
+        print(f"{name:<12} {r['n_electrodes']:<12} {r['accuracy']:.1%}±{r['accuracy_std']:.1%}   "
+              f"{r['precision']:.1%}±{r['precision_std']:.1%}   {r['recall']:.1%}±{r['recall_std']:.1%}   "
+              f"{r['f1']:.1%}±{r['f1_std']:.1%}")
+    
+    # Find best region
+    best_region = max(region_results.keys(), key=lambda r: region_results[r]['accuracy'])
+    print(f"\n🏆 Best Region: {best_region} ({region_results[best_region]['accuracy']:.1%} accuracy)")
+    
+    # Plot comparison
+    plot_region_comparison(region_results)
+    
+    return region_results
+
+
 def main():
     print("=" * 60)
     print("🚀 FAST MINIMAL ELECTRODE FINDER")
@@ -445,6 +582,26 @@ def main():
     print("\n📈 Generating training/validation curves for 5 electrodes...")
     plot_training_curves(dataset, cv_splits, device, epochs=50)
     
+    # Run region-based analysis
+    region_results = run_region_analysis(dataset, cv_splits, device)
+    
+    # Save region results
+    region_save = {}
+    for name, r in region_results.items():
+        region_save[name] = {
+            'n_electrodes': r['n_electrodes'],
+            'accuracy': float(r['accuracy']),
+            'accuracy_std': float(r['accuracy_std']),
+            'precision': float(r['precision']),
+            'precision_std': float(r['precision_std']),
+            'recall': float(r['recall']),
+            'recall_std': float(r['recall_std']),
+            'f1': float(r['f1']),
+            'f1_std': float(r['f1_std'])
+        }
+    with open("./results_fast/region_results.json", "w") as f:
+        json.dump(region_save, f, indent=2)
+    
     # Plot
     fig, ax = plt.subplots(figsize=(10, 6))
     
@@ -479,6 +636,8 @@ def main():
     print(f"   - confusion_matrix_5electrodes.png")
     print(f"   - confusion_matrix_256electrodes.png")
     print(f"   - training_curves_5electrodes.png")
+    print(f"   - region_results.json")
+    print(f"   - region_comparison.png")
     
     print("\n" + "=" * 60)
     print(f"⏱️ Finished: {datetime.now().strftime('%H:%M:%S')}")
